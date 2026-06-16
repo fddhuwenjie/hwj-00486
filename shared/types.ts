@@ -130,3 +130,96 @@ export interface WeeklyNutrition {
   weeklyTotal: Nutrition;
   recommended: Nutrition;
 }
+
+export interface RecipeVersion {
+  id: number;
+  recipeId: number;
+  versionNumber: number;
+  changeDescription: string;
+  ingredientsSnapshot: Ingredient[];
+  stepsSnapshot: RecipeStep[];
+  createdAt: string;
+}
+
+export interface ForkSource {
+  id: number;
+  title: string;
+  coverImage: string;
+  author: {
+    id: number;
+    username: string;
+    avatar: string;
+  };
+}
+
+export interface IngredientPrice {
+  id: number;
+  ingredientName: string;
+  price: number;
+  unit: string;
+  marketName: string;
+  recordedAt: string;
+}
+
+export interface UserBudget {
+  weeklyBudget: number;
+}
+
+export interface Collection {
+  id: number;
+  name: string;
+  description: string;
+  coverImage: string;
+  creator: {
+    id: number;
+    username: string;
+    avatar: string;
+  };
+  isPublic: boolean;
+  recipeCount: number;
+  recipes?: Recipe[];
+  createdAt: string;
+}
+
+export interface Challenge {
+  id: number;
+  name: string;
+  description: string;
+  startDate: string;
+  endDate: string;
+  rules: string;
+  reward: string;
+  participantCount: number;
+  isParticipating?: boolean;
+  mySubmissions?: ChallengeSubmission[];
+  createdAt: string;
+}
+
+export interface ChallengeSubmission {
+  recipeId: number | null;
+  recipeTitle: string;
+  submittedAt: string;
+}
+
+export interface ChallengeRankingItem {
+  rank: number;
+  userId: number;
+  username: string;
+  avatar: string;
+  bio: string;
+  submissionCount: number;
+  submissions: ChallengeSubmission[];
+}
+
+export interface RecipeTranslation {
+  id: number;
+  recipeId: number;
+  languageCode: string;
+  translatedTitle: string;
+  translatedSteps: RecipeStep[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type UnitSystem = 'metric' | 'imperial';
+export type Language = 'zh' | 'en';

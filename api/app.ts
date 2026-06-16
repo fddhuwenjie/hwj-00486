@@ -17,6 +17,11 @@ import userRoutes from './routes/users.js'
 import mealPlanRoutes from './routes/mealplans.js'
 import recommendationRoutes from './routes/recommendations.js'
 import nutritionRoutes from './routes/nutrition.js'
+import versionRoutes from './routes/versions.js'
+import priceRoutes from './routes/prices.js'
+import collectionRoutes from './routes/collections.js'
+import challengeRoutes from './routes/challenges.js'
+import translationRoutes from './routes/translations.js'
 import { initDatabase } from './initDb.js'
 
 // for esm mode
@@ -44,6 +49,11 @@ app.use('/api/users', userRoutes)
 app.use('/api/meal-plans', mealPlanRoutes)
 app.use('/api/recommendations', recommendationRoutes)
 app.use('/api/nutrition', nutritionRoutes)
+app.use('/api/versions', versionRoutes)
+app.use('/api/prices', priceRoutes)
+app.use('/api/collections', collectionRoutes)
+app.use('/api/challenges', challengeRoutes)
+app.use('/api/translations', translationRoutes)
 
 /**
  * health

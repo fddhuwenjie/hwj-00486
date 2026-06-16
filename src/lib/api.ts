@@ -78,4 +78,62 @@ export const api = {
     search: (q: string) => request(`/nutrition/ingredients/search?q=${encodeURIComponent(q)}`),
     calculateRecipe: (data: any) => request('/nutrition/calculate-recipe', { method: 'POST', body: JSON.stringify(data) }),
   },
+  versions: {
+    list: (recipeId: number) => request<any>(`/versions/recipe/${recipeId}`),
+    get: (recipeId: number, versionNumber: number) =>
+      request<any>(`/versions/recipe/${recipeId}/${versionNumber}`),
+    fork: (recipeId: number) =>
+      request<any>(`/versions/recipe/${recipeId}/fork`, { method: 'POST' }),
+    forkSource: (recipeId: number) => request<any>(`/versions/fork-source/${recipeId}`),
+  },
+  prices: {
+    list: () => request<any[]>('/prices'),
+    history: (ingredientName: string) => request<any[]>(`/prices/history/${encodeURIComponent(ingredientName)}`),
+    add: (data: any) => request('/prices', { method: 'POST', body: JSON.stringify(data) }),
+    budget: () => request<any>('/prices/budget'),
+    setBudget: (weeklyBudget: number) =>
+      request('/prices/budget', { method: 'PUT', body: JSON.stringify({ weeklyBudget }) }),
+    mealPlanCost: (planId: number) => request<any>(`/prices/meal-plan-cost/${planId}`),
+  },
+  collections: {
+    list: (params?: Record<string, string>) => {
+      const qs = params ? '?' + new URLSearchParams(params).toString() : '';
+      return request<any[]>(`/collections${qs}`);
+    },
+    get: (id: number) => request<any>(`/collections/${id}`),
+    create: (data: any) => request('/collections', { method: 'POST', body: JSON.stringify(data) }),
+    update: (id: number, data: any) =>
+      request(`/collections/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+    delete: (id: number) => request(`/collections/${id}`, { method: 'DELETE' }),
+    addRecipe: (collectionId: number, recipeId: number) =>
+      request(`/collections/${collectionId}/recipes`, {
+        method: 'POST',
+        body: JSON.stringify({ recipeId }),
+      }),
+    removeRecipe: (collectionId: number, recipeId: number) =>
+      request(`/collections/${collectionId}/recipes/${recipeId}`, { method: 'DELETE' }),
+  },
+  challenges: {
+    list: () => request<any[]>('/challenges'),
+    get: (id: number) => request<any>(`/challenges/${id}`),
+    create: (data: any) => request('/challenges', { method: 'POST', body: JSON.stringify(data) }),
+    join: (id: number) => request(`/challenges/${id}/join`, { method: 'POST' }),
+    submit: (id: number, data: any) =>
+      request(`/challenges/${id}/submit`, { method: 'POST', body: JSON.stringify(data) }),
+    ranking: (id: number) => request<any[]>(`/challenges/${id}/ranking`),
+  },
+  translations: {
+    list: (recipeId: number) => request<any[]>(`/translations/recipe/${recipeId}`),
+    get: (recipeId: number, lang: string) =>
+      request<any>(`/translations/recipe/${recipeId}?lang=${lang}`),
+    create: (recipeId: number, data: any) =>
+      request(`/translations/recipe/${recipeId}`, { method: 'POST', body: JSON.stringify(data) }),
+    update: (recipeId: number, lang: string, data: any) =>
+      request(`/translations/recipe/${recipeId}/${lang}`, {
+        method: 'PUT',
+        body: JSON.stringify(data),
+      }),
+    delete: (recipeId: number, lang: string) =>
+      request(`/translations/recipe/${recipeId}/${lang}`, { method: 'DELETE' }),
+  },
 };

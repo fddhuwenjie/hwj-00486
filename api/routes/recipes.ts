@@ -161,6 +161,16 @@ router.post('/', (req: Request, res: Response) => {
   
   const newRecipe = buildRecipeFromRow(db.prepare('SELECT * FROM recipes WHERE id = ?').get(recipeId), currentUserId);
   
+  db.prepare(`
+    INSERT INTO recipe_versions (recipe_id, version_number, change_description, ingredients_snapshot, steps_snapshot)
+    VALUES (?, 1, ?, ?, ?)
+  `).run(
+    recipeId,
+    '初始版本',
+    JSON.stringify(ingredients),
+    JSON.stringify(steps)
+  );
+  
   res.json({
     success: true,
     data: newRecipe,
@@ -182,7 +192,14 @@ router.put('/:id', (req: Request, res: Response) => {
     return;
   }
   
-  const { title, category, difficulty, cookTime, servings, coverImage, ingredients, steps, tags } = req.body;
+  const { title, category, difficulty, cookTime, servings, coverImage, ingredients, steps, tags, changeDescription } = req.body;
+  
+  const oldIngredients = db.prepare(
+    'SELECT name, amount, unit, sort_order FROM recipe_ingredients WHERE recipe_id = ? ORDER BY sort_order'
+  ).all(id) as any[];
+  const oldSteps = db.prepare(
+    'SELECT step_order as "order", description, image_url as imageUrl FROM recipe_steps WHERE recipe_id = ? ORDER BY step_order'
+  ).all(id) as any[];
   
   db.prepare(`
     UPDATE recipes 
@@ -221,6 +238,25 @@ router.put('/:id', (req: Request, res: Response) => {
       insertTag.run(id, tag);
     });
   }
+  
+  const maxVersionRow = db.prepare(
+    'SELECT MAX(version_number) as max_version FROM recipe_versions WHERE recipe_id = ?'
+  ).get(id) as any;
+  const nextVersion = (maxVersionRow?.max_version || 0) + 1;
+  
+  const newIngredients = ingredients || oldIngredients;
+  const newSteps = steps || oldSteps;
+  
+  db.prepare(`
+    INSERT INTO recipe_versions (recipe_id, version_number, change_description, ingredients_snapshot, steps_snapshot)
+    VALUES (?, ?, ?, ?, ?)
+  `).run(
+    id,
+    nextVersion,
+    changeDescription || '更新菜谱',
+    JSON.stringify(newIngredients),
+    JSON.stringify(newSteps)
+  );
   
   const updatedRecipe = buildRecipeFromRow(db.prepare('SELECT * FROM recipes WHERE id = ?').get(id), currentUserId);
   

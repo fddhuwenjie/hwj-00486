@@ -31,11 +31,25 @@ export function initDatabase() {
       servings INTEGER NOT NULL DEFAULT 1,
       cover_image TEXT DEFAULT '',
       author_id INTEGER NOT NULL,
+      fork_from INTEGER DEFAULT NULL,
       rating REAL DEFAULT 0,
       rating_count INTEGER DEFAULT 0,
       view_count INTEGER DEFAULT 0,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-      FOREIGN KEY (author_id) REFERENCES users(id)
+      FOREIGN KEY (author_id) REFERENCES users(id),
+      FOREIGN KEY (fork_from) REFERENCES recipes(id)
+    );
+
+    CREATE TABLE IF NOT EXISTS recipe_versions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      recipe_id INTEGER NOT NULL,
+      version_number INTEGER NOT NULL DEFAULT 1,
+      change_description TEXT DEFAULT '',
+      ingredients_snapshot TEXT NOT NULL,
+      steps_snapshot TEXT NOT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (recipe_id) REFERENCES recipes(id) ON DELETE CASCADE,
+      UNIQUE(recipe_id, version_number)
     );
 
     CREATE TABLE IF NOT EXISTS recipe_ingredients (
@@ -73,6 +87,23 @@ export function initDatabase() {
       carbs REAL NOT NULL DEFAULT 0,
       fat REAL NOT NULL DEFAULT 0,
       price_per_100g REAL NOT NULL DEFAULT 0
+    );
+
+    CREATE TABLE IF NOT EXISTS ingredient_prices (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      ingredient_name TEXT NOT NULL,
+      price REAL NOT NULL,
+      unit TEXT NOT NULL DEFAULT '100g',
+      market_name TEXT DEFAULT '',
+      recorded_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS user_budgets (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER UNIQUE NOT NULL,
+      weekly_budget REAL NOT NULL DEFAULT 200,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (user_id) REFERENCES users(id)
     );
 
     CREATE TABLE IF NOT EXISTS meal_plans (
@@ -153,6 +184,62 @@ export function initDatabase() {
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY (user_id) REFERENCES users(id),
       FOREIGN KEY (meal_plan_id) REFERENCES meal_plans(id)
+    );
+
+    CREATE TABLE IF NOT EXISTS collections (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      description TEXT DEFAULT '',
+      cover_image TEXT DEFAULT '',
+      creator_id INTEGER NOT NULL,
+      is_public INTEGER DEFAULT 1,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (creator_id) REFERENCES users(id)
+    );
+
+    CREATE TABLE IF NOT EXISTS collection_recipes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      collection_id INTEGER NOT NULL,
+      recipe_id INTEGER NOT NULL,
+      sort_order INTEGER DEFAULT 0,
+      added_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (collection_id) REFERENCES collections(id) ON DELETE CASCADE,
+      FOREIGN KEY (recipe_id) REFERENCES recipes(id) ON DELETE CASCADE,
+      UNIQUE(collection_id, recipe_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS challenges (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      description TEXT DEFAULT '',
+      start_date TEXT NOT NULL,
+      end_date TEXT NOT NULL,
+      rules TEXT DEFAULT '',
+      reward TEXT DEFAULT '',
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS challenge_participants (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      challenge_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL,
+      recipe_submissions TEXT DEFAULT '[]',
+      joined_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (challenge_id) REFERENCES challenges(id) ON DELETE CASCADE,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+      UNIQUE(challenge_id, user_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS recipe_translations (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      recipe_id INTEGER NOT NULL,
+      language_code TEXT NOT NULL DEFAULT 'en',
+      translated_title TEXT NOT NULL,
+      translated_steps TEXT DEFAULT '[]',
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (recipe_id) REFERENCES recipes(id) ON DELETE CASCADE,
+      UNIQUE(recipe_id, language_code)
     );
   `);
 
@@ -780,11 +867,124 @@ function seedData() {
   insertMealPlanItem.run(plan2Id, 3, 'lunch', recipeIds[7], null, null);
   insertMealPlanItem.run(plan2Id, 3, 'dinner', recipeIds[19], null, null);
 
+  const insertVersion = db.prepare(`
+    INSERT INTO recipe_versions (recipe_id, version_number, change_description, ingredients_snapshot, steps_snapshot)
+    VALUES (?, 1, ?, ?, ?)
+  `);
+  for (let i = 0; i < recipes.length; i++) {
+    const recipe = recipes[i];
+    const ingredientsSnapshot = JSON.stringify(recipe.ingredients);
+    const stepsSnapshot = JSON.stringify(recipe.steps.map(s => ({
+      order: s.order,
+      description: s.desc,
+      imageUrl: s.img
+    })));
+    insertVersion.run(recipeIds[i], '初始版本', ingredientsSnapshot, stepsSnapshot);
+  }
+
+  const insertPrice = db.prepare(`
+    INSERT INTO ingredient_prices (ingredient_name, price, unit, market_name, recorded_at)
+    VALUES (?, ?, ?, ?, ?)
+  `);
+  const priceData = [
+    ['西红柿', 5.5, '500g', '盒马生鲜', null],
+    ['鸡蛋', 8.8, '500g', '盒马生鲜', null],
+    ['鸡胸肉', 18.5, '500g', '盒马生鲜', null],
+    ['西兰花', 6.5, '500g', '盒马生鲜', null],
+    ['牛肉', 58.0, '500g', '盒马生鲜', null],
+    ['土豆', 3.5, '500g', '盒马生鲜', null],
+    ['胡萝卜', 4.2, '500g', '盒马生鲜', null],
+    ['黄瓜', 4.8, '500g', '盒马生鲜', null],
+    ['生菜', 5.0, '500g', '盒马生鲜', null],
+    ['三文鱼', 88.0, '500g', '盒马生鲜', null],
+    ['牛奶', 12.5, '1L', '盒马生鲜', null],
+    ['面粉', 5.5, '500g', '盒马生鲜', null],
+  ];
+  const priceNow = new Date();
+  for (let i = 0; i < priceData.length; i++) {
+    const [name, price, unit, market] = priceData[i];
+    for (let day = 29; day >= 0; day--) {
+      const date = new Date(priceNow);
+      date.setDate(date.getDate() - day);
+      const variation = (Math.random() - 0.5) * price * 0.2;
+      insertPrice.run(name, Math.round((price + variation) * 100) / 100, unit, market, date.toISOString());
+    }
+  }
+
+  const insertCollection = db.prepare(`
+    INSERT INTO collections (name, description, cover_image, creator_id, is_public)
+    VALUES (?, ?, ?, ?, 1)
+  `);
+  const insertCollectionRecipe = db.prepare(`
+    INSERT INTO collection_recipes (collection_id, recipe_id, sort_order)
+    VALUES (?, ?, ?)
+  `);
+  
+  const collection1 = insertCollection.run(
+    '一周减脂餐',
+    '低卡高蛋白，健康减脂不挨饿',
+    'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=400',
+    userIds[2]
+  );
+  const collection1Id = Number(collection1.lastInsertRowid);
+  const collection1Recipes = [0, 1, 6, 7, 19];
+  collection1Recipes.forEach((idx, i) => {
+    insertCollectionRecipe.run(collection1Id, recipeIds[idx], i);
+  });
+
+  const collection2 = insertCollection.run(
+    '新手入门10道菜',
+    '厨房小白也能轻松上手',
+    'https://images.unsplash.com/photo-1556909114-f6e7ad7d3136?w=400',
+    userIds[0]
+  );
+  const collection2Id = Number(collection2.lastInsertRowid);
+  const collection2Recipes = [0, 5, 8, 10, 11, 19];
+  collection2Recipes.forEach((idx, i) => {
+    insertCollectionRecipe.run(collection2Id, recipeIds[idx], i);
+  });
+
+  const insertChallenge = db.prepare(`
+    INSERT INTO challenges (name, description, start_date, end_date, rules, reward)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `);
+  const insertChallengeParticipant = db.prepare(`
+    INSERT INTO challenge_participants (challenge_id, user_id, recipe_submissions)
+    VALUES (?, ?, ?)
+  `);
+
+  const challengeStart = new Date();
+  challengeStart.setDate(challengeStart.getDate() - 3);
+  const challengeEnd = new Date();
+  challengeEnd.setDate(challengeEnd.getDate() + 4);
+  
+  const challenge1 = insertChallenge.run(
+    '本周主题：鸡蛋料理大挑战',
+    '用鸡蛋做3道不同的菜，展示你的创意！',
+    challengeStart.toISOString().split('T')[0],
+    challengeEnd.toISOString().split('T')[0],
+    '1. 必须使用鸡蛋作为主要食材\n2. 至少提交3道不同的菜\n3. 附上简单的做法说明\n4. 截止日期前提交有效',
+    '最佳创意奖：获得专属徽章 + 7天会员体验'
+  );
+  const challenge1Id = Number(challenge1.lastInsertRowid);
+  
+  insertChallengeParticipant.run(challenge1Id, userIds[0], JSON.stringify([
+    { id: 1, recipeTitle: '番茄炒蛋', submittedAt: new Date().toISOString() },
+    { id: 2, recipeTitle: '黄瓜鸡蛋汤', submittedAt: new Date().toISOString() },
+  ]));
+  insertChallengeParticipant.run(challenge1Id, userIds[1], JSON.stringify([
+    { id: 3, recipeTitle: '草莓蛋糕', submittedAt: new Date().toISOString() },
+  ]));
+
   console.log('Data seeded successfully!');
   console.log(`Users: ${userIds.length}`);
   console.log(`Recipes: ${recipeIds.length}`);
   console.log('Ingredient nutrition data: 20 items');
   console.log('Meal plans: 2');
+  console.log('Recipe versions: created');
+  console.log('Ingredient prices: 30 days history');
+  console.log('Collections: 2');
+  console.log('Challenges: 1');
 }
 
 initDatabase();

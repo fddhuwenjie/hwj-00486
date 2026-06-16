@@ -15,14 +15,21 @@ import {
   Menu,
   X,
   Plus,
+  TrendingUp,
+  Layers,
+  Trophy,
+  Settings,
 } from 'lucide-react';
 
 const navItems = [
   { path: '/', label: '首页', icon: Home },
   { path: '/recipes', label: '菜谱', icon: BookOpen },
+  { path: '/collections', label: '合集', icon: Layers },
+  { path: '/challenges', label: '挑战', icon: Trophy },
   { path: '/meal-plan', label: '膳食计划', icon: Calendar },
   { path: '/shopping', label: '采购清单', icon: ShoppingCart },
   { path: '/nutrition', label: '营养', icon: BarChart3 },
+  { path: '/prices', label: '物价', icon: TrendingUp },
   { path: '/recommend', label: '推荐', icon: Lightbulb },
 ];
 
@@ -105,6 +112,13 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                 >
                   <img src={user.avatar} className="w-6 h-6 rounded-full object-cover" alt="" />
                   <span className="text-sm font-medium hidden sm:inline">{user.username}</span>
+                </Link>
+                <Link
+                  to="/settings"
+                  className="p-2 text-gray-400 hover:text-orange-500 transition-colors"
+                  title="设置"
+                >
+                  <Settings className="w-4 h-4" />
                 </Link>
                 <button
                   onClick={handleLogout}
